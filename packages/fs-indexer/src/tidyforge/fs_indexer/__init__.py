@@ -5,6 +5,7 @@ from tidyforge.fs_indexer.aggregator import (
     ExtensionStats,
     aggregate_by_directory,
     aggregate_by_extension,
+    aggregate_recursively,
     top_n,
 )
 from tidyforge.fs_indexer.filters import (
@@ -28,6 +29,7 @@ __all__ = [
     "SizeFilter",
     "aggregate_by_directory",
     "aggregate_by_extension",
+    "aggregate_recursively",
     "scan_directory",
     "top_n",
 ]

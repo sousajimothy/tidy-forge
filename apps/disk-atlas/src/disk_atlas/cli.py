@@ -9,8 +9,8 @@ import typer
 
 from tidyforge.core.logging import setup_logging
 from tidyforge.fs_indexer import (
-    aggregate_by_directory,
     aggregate_by_extension,
+    aggregate_recursively,
     scan_directory,
     top_n,
 )
@@ -69,13 +69,18 @@ def scan(
     print_table("File Type Distribution", ["Extension", "Count", "Total Size"], rows)
 
     # Largest directories
-    dir_stats = aggregate_by_directory(entries)
-    dir_sorted = sorted(dir_stats.values(), key=lambda s: s.total_size, reverse=True)
+    dir_stats = aggregate_recursively(entries, directory)
+    dir_sorted = sorted(
+        (s for s in dir_stats.values() if s.path != directory),
+        key=lambda s: s.total_size,
+        reverse=True,
+    )
     rows = []
     for ds in dir_sorted[:top]:
         rel = ds.path.relative_to(directory) if ds.path.is_relative_to(directory) else ds.path
         rows.append([str(rel), f"{ds.file_count:,}", format_size(ds.total_size)])
-    print_table(f"Top {top} Largest Directories", ["Directory", "Files", "Size"], rows)
+    scope = "within scan depth" if max_depth is not None else "recursive"
+    print_table(f"Top {top} Largest Directories ({scope})", ["Directory", "Files", "Size"], rows)
 
 
 @app.command()
@@ -91,14 +96,10 @@ def tree(
         print_error(f"Not a directory: {directory}")
         raise typer.Exit(1)
 
-    entries = list(scan_directory(directory, max_depth=depth, include_dirs=True))
-    dir_sizes: dict[Path, int] = {}
-    for entry in entries:
-        if not entry.is_dir:
-            for parent in [entry.path.parent] + list(entry.path.parent.parents):
-                if parent == directory.parent:
-                    break
-                dir_sizes[parent] = dir_sizes.get(parent, 0) + entry.size
+    # Display depth is independent of scan depth: include all descendants in sizes.
+    entries = list(scan_directory(directory))
+    stats = aggregate_recursively(entries, directory)
+    dir_sizes = {path: item.total_size for path, item in stats.items()}
 
     from rich.tree import Tree as RichTree
 
@@ -115,7 +116,7 @@ def tree(
             parent_tree.add("[red]Permission denied[/red]")
             return
 
-        dirs = [c for c in children if c.is_dir()]
+        dirs = [c for c in children if not c.is_symlink() and c.is_dir()]
         dirs.sort(key=lambda d: dir_sizes.get(d, 0), reverse=True)
 
         for d in dirs[:15]:
