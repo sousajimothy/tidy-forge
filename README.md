@@ -43,6 +43,9 @@ uv run media-curator group ~/Pictures --by date
 uv run disk-atlas scan C:\Users
 uv run disk-atlas scan ~/Documents --top 20
 
+# Save a metadata-only inventory outside the scanned directory (new file only)
+uv run disk-atlas inventory ~/Documents --output ~/documents-inventory.sqlite --label Documents
+
 # Preview a batch rename (dry-run by default)
 uv run rename-studio preview ./photos --template "{date}_{name}{ext}"
 uv run rename-studio prefix ./downloads --prefix "2024_"
@@ -52,6 +55,20 @@ uv run tidyforge media scan ~/Pictures
 uv run tidyforge disk scan C:\Users
 uv run tidyforge rename preview ./photos --template "{date}_{name}{ext}"
 ```
+
+The inventory command records file paths, logical sizes and modification times in
+a new SQLite file on a separate filesystem. It does not read file contents, hash,
+copy, or delete files. Check that destination file permissions protect the report.
+The label is user-supplied and is **not** proof of drive identity. Symlinks,
+mount boundaries and unreadable entries are recorded as issues; any issue makes
+the inventory incomplete and returns exit status 2. An interrupted run remains
+incomplete. A complete inventory only means the traversal finished without a
+recorded issue; it is not proof that the drive is healthy, that files were stable,
+or that backup copies exist. Inventories contain sensitive filenames and paths.
+The filesystem identifier check is a conservative guard, not proof of distinct
+physical media. This version cannot reliably detect every concurrent change,
+filesystem alias, interrupted connection or platform-specific reparse point.
+Do not use the inventory to authorize cleanup or evacuation.
 
 ## Project Structure
 
