@@ -23,6 +23,26 @@ app = typer.Typer(
 )
 
 
+@app.command("inventory")
+def inventory_command(
+    directory: Annotated[Path, typer.Argument(help="Directory to inventory")],
+    output: Annotated[Path, typer.Option(help="New SQLite file outside the scan root")],
+    label: Annotated[str, typer.Option(help="User-supplied drive label; not an identity check")],
+) -> None:
+    """Save file metadata for later review; does not hash or copy files."""
+    from disk_atlas.inventory import create_inventory
+
+    try:
+        count, errors = create_inventory(directory, output, label)
+    except (OSError, ValueError) as exc:
+        print_error(str(exc))
+        raise typer.Exit(1) from exc
+    typer.echo(f"Inventoried {count:,} files; {errors:,} issues. "
+               f"Status: {'incomplete' if errors else 'complete'}. No hashes collected.")
+    if errors:
+        raise typer.Exit(2)
+
+
 @app.command()
 def scan(
     directory: Annotated[Path, typer.Argument(help="Directory to analyse")],
