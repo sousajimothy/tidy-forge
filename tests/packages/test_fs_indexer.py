@@ -13,6 +13,7 @@ from tidyforge.fs_indexer import (
     PatternFilter,
     SizeFilter,
     aggregate_by_extension,
+    aggregate_recursively,
     scan_directory,
     top_n,
 )
@@ -75,6 +76,25 @@ class TestFilters:
 
 
 class TestAggregator:
+    def test_recursive_totals_include_nested_files(self, tmp_path: Path) -> None:
+        root = tmp_path.resolve()
+        (root / "parent" / "child").mkdir(parents=True)
+        (root / "parent" / "child" / "a.txt").write_bytes(b"abcd")
+        (root / "parent" / "b.txt").write_bytes(b"123")
+        stats = aggregate_recursively(list(scan_directory(root)), root)
+        assert stats[root].total_size == 7
+        assert stats[root / "parent"].total_size == 7
+        assert stats[root / "parent" / "child"].total_size == 4
+        assert stats[root / "parent"].file_count == 2
+
+    def test_recursive_rejects_files_outside_root(self, tmp_path: Path) -> None:
+        root = tmp_path / "root"
+        root.mkdir()
+        other = tmp_path / "other.txt"
+        other.write_text("outside")
+        with pytest.raises(ValueError):
+            aggregate_recursively([FileEntry.from_path(other)], root)
+
     def test_aggregate_by_extension(self, sample_entries: list[FileEntry]) -> None:
         stats = aggregate_by_extension(sample_entries)
         assert ".txt" in stats

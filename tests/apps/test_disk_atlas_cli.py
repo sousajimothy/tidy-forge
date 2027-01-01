@@ -30,3 +30,12 @@ class TestDiskAtlasCLI:
         result = runner.invoke(app, ["scan", str(tmp_tree)])
         assert result.exit_code == 0
         assert "Largest Files" in result.output or "files" in result.output.lower()
+
+    def test_tree_counts_files_below_display_depth(self, tmp_path) -> None:
+        nested = tmp_path / "parent" / "child"
+        nested.mkdir(parents=True)
+        (nested / "deep.txt").write_bytes(b"x" * 2048)
+        result = runner.invoke(app, ["tree", str(tmp_path), "--depth", "1"])
+        assert result.exit_code == 0
+        assert "2.0 KB" in result.output
+        assert "parent" in result.output

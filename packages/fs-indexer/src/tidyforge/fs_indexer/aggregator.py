@@ -84,6 +84,31 @@ def aggregate_by_directory(
     return dict(buckets)
 
 
+def aggregate_recursively(entries: list[FileEntry], root: Path) -> dict[Path, DirStats]:
+    """Sum each file into every ancestor through root, inclusive.
+
+    These totals describe only the supplied entries; a depth-limited or
+    incomplete scan must not be presented as a complete directory total.
+    """
+    root = root.resolve()
+    buckets: dict[Path, DirStats] = {}
+    for entry in entries:
+        if entry.is_dir:
+            continue
+        parent = entry.path.parent
+        if not parent.is_relative_to(root):
+            raise ValueError(f"File outside scan root: {entry.path}")
+        while True:
+            stats = buckets.setdefault(parent, DirStats(path=parent))
+            stats.file_count += 1
+            stats.total_size += entry.size
+            stats.extensions.add(entry.suffix)
+            if parent == root:
+                break
+            parent = parent.parent
+    return buckets
+
+
 def top_n(
     entries: list[FileEntry],
     n: int = 10,
